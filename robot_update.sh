@@ -6,6 +6,10 @@ set -e
 
 CATKIN_WS="${1:-$HOME/catkin_ws}"
 
+if [ -f /opt/ros/noetic/setup.bash ]; then
+  source /opt/ros/noetic/setup.bash
+fi
+
 cd "$CATKIN_WS/src/bingda_ros1_noetic"
 git pull
 cd "$CATKIN_WS"
