@@ -4,9 +4,17 @@
     <!-- robot frame -->
     <arg name="base_frame"       default="/base_footprint" />    
     <arg name="lidar_type"       default="$(env LIDAR_TYPE)" />   
-    <arg name="lidar_frame" default="base_laser_link"/>  
+    <arg name="lidar_frame" default="base_laser_link"/>
+    <arg name="serial_port" default="/dev/lidar"/>
+    <arg name="serial_baudrate" default="256000"/>
 
-    <include file="$(find robot_navigation)/launch/lidar/$(arg lidar_type).launch">
+    <include file="$(find robot_navigation)/launch/lidar/$(arg lidar_type).launch" if="$(eval lidar_type in ['rplidar', 'rplidar_super'])">
+        <arg name="lidar_frame"            value="$(arg lidar_frame)"/>
+        <arg name="serial_port"            value="$(arg serial_port)"/>
+        <arg name="serial_baudrate"        value="$(arg serial_baudrate)"/>
+    </include>
+
+    <include file="$(find robot_navigation)/launch/lidar/$(arg lidar_type).launch" unless="$(eval lidar_type in ['rplidar', 'rplidar_super'])">
         <arg name="lidar_frame"            value="$(arg lidar_frame)"/>
     </include>
 

@@ -3,9 +3,11 @@
   <arg name="slam_methods" default="gmapping" doc="slam type [gmapping, hector, karto, cartographer]"/>
   <arg name="open_rviz" default="false"/>
   <arg name="simulation" default= "false"/> 
-  <arg name="planner"  default="" doc="opt: dwa, teb"/> 
+  <arg name="planner"  default="" doc="opt: dwa, teb"/>
+  <arg name="serial_port" default="/dev/lidar"/>
+  <arg name="serial_baudrate" default="256000"/>
 
-  <param name="/use_sim_time" value="$(arg simulation)" />  
+  <param name="/use_sim_time" value="$(arg simulation)" />
 
   <!-- simulation robot with lidar and map-->
   <group if="$(arg simulation)">
@@ -14,7 +16,10 @@
 
   <!-- robot with lidar -->
   <group unless="$(arg simulation)">
-    <include file="$(find robot_navigation)/launch/robot_lidar.launch"/>
+    <include file="$(find robot_navigation)/launch/robot_lidar.launch">
+      <arg name="serial_port"     value="$(arg serial_port)"/>
+      <arg name="serial_baudrate" value="$(arg serial_baudrate)"/>
+    </include>
   </group>
 
   <!-- SLAM: Gmapping, Cartographer, Hector, Karto -->
