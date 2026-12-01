@@ -4,3 +4,4 @@ __pycache__/
 build/
 devel/
 *.bag
+同步把改动推到github和gitee.txt
