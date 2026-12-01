@@ -1,0 +1,32 @@
+<launch>
+  <!-- 一条命令：Gazebo 房间、键盘或手柄、平面位姿下的三维地图、人脸匹配和动作。不启动 move_base。 -->
+  <arg name="teleop" default="keyboard"/>
+  <arg name="localization" default="false"/>
+  <arg name="rviz" default="true"/>
+  <arg name="octomap" default="true"/>
+  <arg name="x_pos" default="0.0"/>
+  <arg name="y_pos" default="0.0"/>
+  <arg name="z_pos" default="0.0"/>
+  <arg name="database_path" default="$(env HOME)/.ros/sim_people_rtabmap.db"/>
+
+  <include file="$(find robot_description)/launch/simulation.launch">
+    <arg name="x_pos" value="$(arg x_pos)"/>
+    <arg name="y_pos" value="$(arg y_pos)"/>
+    <arg name="z_pos" value="$(arg z_pos)"/>
+  </include>
+
+  <include file="$(find robot_description)/launch/teleop.launch">
+    <arg name="teleop" value="$(arg teleop)"/>
+  </include>
+
+  <include file="$(find robot_vslam)/launch/sim_rtabmap_3d.launch">
+    <arg name="localization" value="$(arg localization)"/>
+    <arg name="database_path" value="$(arg database_path)"/>
+    <arg name="octomap" value="$(arg octomap)"/>
+  </include>
+
+  <include file="$(find robot_vision)/launch/people_recognition.launch"/>
+
+  <node if="$(arg rviz)" pkg="rviz" type="rviz" name="sim_people_rviz" required="false"
+        args="-d $(find robot_description)/rviz/sim_people_mapping.rviz"/>
+</launch>

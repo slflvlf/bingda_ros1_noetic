@@ -1,0 +1,21 @@
+<launch>
+  <node pkg="robot_vision" type="people_recognition.py" name="people_recognition" output="screen">
+    <param name="gallery_dir" value="$(find robot_vision)/data/faces"/>
+    <param name="cascade_1" value="$(find robot_vision)/data/haar_detectors/haarcascade_frontalface_alt.xml"/>
+    <param name="cascade_2" value="$(find robot_vision)/data/haar_detectors/haarcascade_profileface.xml"/>
+    <param name="rgb_topic" value="/camera/rgb/image_rect_color"/>
+    <param name="depth_topic" value="/camera/depth/image_raw"/>
+    <param name="camera_info_topic" value="/camera/rgb/camera_info"/>
+    <param name="haar_min_size" value="30"/>
+    <param name="haar_max_size" value="400"/>
+    <param name="haar_scale_factor" value="1.1"/>
+    <param name="haar_min_neighbors" value="3"/>
+    <param name="orb_min_good" value="8"/>
+    <param name="match_score_min" value="0.08"/>
+    <param name="template_threshold" value="0.45"/>
+    <param name="walk_disp_m" value="0.18"/>
+    <param name="walk_window_sec" value="1.2"/>
+    <param name="walk_min_samples" value="4"/>
+    <param name="walk_votes" value="3"/>
+  </node>
+</launch>

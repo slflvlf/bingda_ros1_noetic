@@ -2,8 +2,8 @@ define laser ranger
 (
   sensor
   (
-    range_max 8.0
-    fov 360.0
+    range_max 16.0
+    fov 90.0
     samples 1000
   )
   # generic model properties

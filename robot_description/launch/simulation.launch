@@ -2,6 +2,8 @@
   <arg name="x_pos" default="0.0"/>
   <arg name="y_pos" default="0.0"/>
   <arg name="z_pos" default="0.0"/>
+  <!-- gzserver 启动脚本会把系统资源路径接到这个值前面，人物贴图才能和 Gazebo 自带材质一起找到。 -->
+  <env name="GAZEBO_RESOURCE_PATH" value="$(find robot_description)"/>
   <param name="/use_sim_time" value="true" />  
   
   <include file="$(find gazebo_ros)/launch/empty_world.launch">

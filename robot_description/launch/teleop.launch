@@ -1,0 +1,25 @@
+<launch>
+  <!-- teleop:=keyboard 使用键盘，teleop:=joy 使用手柄。两者都只发布 cmd_vel。 -->
+  <arg name="teleop" default="keyboard"/>
+  <arg name="cmd_vel_topic" default="cmd_vel"/>
+  <arg name="keyboard_prefix" default="xterm -e"/>
+
+  <group if="$(eval arg('teleop') == 'keyboard')">
+    <node pkg="teleop_twist_keyboard" type="teleop_twist_keyboard.py" name="teleop_keyboard"
+          output="screen" launch-prefix="$(arg keyboard_prefix)" required="false">
+      <param name="speed" value="0.30"/>
+      <param name="turn" value="0.80"/>
+      <remap from="cmd_vel" to="$(arg cmd_vel_topic)"/>
+    </node>
+  </group>
+
+  <group if="$(eval arg('teleop') == 'joy')">
+    <node pkg="joy" type="joy_node" name="joy_node" output="screen" required="false">
+      <rosparam command="load" file="$(find robot_description)/config/teleop_joy.yaml"/>
+    </node>
+    <node pkg="teleop_twist_joy" type="teleop_node" name="teleop_joy" output="screen" required="false">
+      <rosparam command="load" file="$(find robot_description)/config/teleop_joy.yaml"/>
+      <remap from="cmd_vel" to="$(arg cmd_vel_topic)"/>
+    </node>
+  </group>
+</launch>

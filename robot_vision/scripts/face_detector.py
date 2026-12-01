@@ -25,8 +25,8 @@ class faceDetector:
         # 设置级联表的参数，优化人脸识别，可以在launch文件中重新配置
         self.haar_scaleFactor  = rospy.get_param("~haar_scaleFactor", 1.2)
         self.haar_minNeighbors = rospy.get_param("~haar_minNeighbors", 2)
-        self.haar_minSize      = rospy.get_param("~haar_minSize", 40)
-        self.haar_maxSize      = rospy.get_param("~haar_maxSize", 60)
+        self.haar_minSize      = int(rospy.get_param("~haar_minSize", 40))
+        self.haar_maxSize      = int(rospy.get_param("~haar_maxSize", 300))
         self.color = (50, 255, 50)
 
         # 初始化订阅rgb格式图像数据的订阅者，此处图像topic的话题名可以在launch文件中重映射
@@ -59,22 +59,30 @@ class faceDetector:
         self.image_pub.publish(self.bridge.cv2_to_imgmsg(cv_image, "bgr8"))
 
     def detect_face(self, input_image):
+        # minSize / maxSize 分别是检测窗口的下限和上限，两者都使用正方形窗口
+        min_size = (self.haar_minSize, self.haar_minSize)
+        max_size = (max(self.haar_maxSize, self.haar_minSize),
+                    max(self.haar_maxSize, self.haar_minSize))
+        faces = ()
+
         # 首先匹配正面人脸的模型
-        if self.cascade_1:
-            faces = self.cascade_1.detectMultiScale(input_image, 
-                    self.haar_scaleFactor, 
-                    self.haar_minNeighbors, 
-                    cv2.CASCADE_SCALE_IMAGE, 
-                    (self.haar_minSize, self.haar_maxSize))
-                                         
+        if self.cascade_1 and not self.cascade_1.empty():
+            faces = self.cascade_1.detectMultiScale(input_image,
+                    self.haar_scaleFactor,
+                    self.haar_minNeighbors,
+                    cv2.CASCADE_SCALE_IMAGE,
+                    min_size,
+                    max_size)
+
         # 如果正面人脸匹配失败，那么就尝试匹配侧面人脸的模型
-        if len(faces) == 0 and self.cascade_2:
-            faces = self.cascade_2.detectMultiScale(input_image, 
-                    self.haar_scaleFactor, 
-                    self.haar_minNeighbors, 
-                    cv2.CASCADE_SCALE_IMAGE, 
-                    (self.haar_minSize, self.haar_maxSize))
-        
+        if len(faces) == 0 and self.cascade_2 and not self.cascade_2.empty():
+            faces = self.cascade_2.detectMultiScale(input_image,
+                    self.haar_scaleFactor,
+                    self.haar_minNeighbors,
+                    cv2.CASCADE_SCALE_IMAGE,
+                    min_size,
+                    max_size)
+
         return faces
 
     def cleanup(self):

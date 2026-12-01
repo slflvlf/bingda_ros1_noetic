@@ -5,7 +5,7 @@
             haar_scaleFactor: 1.2
             haar_minNeighbors: 2
             haar_minSize: 40
-            haar_maxSize: 60
+            haar_maxSize: 300
         </rosparam>
         <param name="cascade_1" value="$(find robot_vision)/data/haar_detectors/haarcascade_frontalface_alt.xml" />
         <param name="cascade_2" value="$(find robot_vision)/data/haar_detectors/haarcascade_profileface.xml" />

@@ -1,0 +1,73 @@
+<launch>
+  <!-- 仿真 RGB-D + 单线激光，位姿保持平面。
+       Grid/FromDepth=false：/map 继续来自激光。Grid/3D=true：RTAB-Map 同时输出激光八叉树。
+       彩色点云来自深度图。octomap_server 再用深度点云生成带高度的三维栅格。 -->
+  <arg name="localization" default="false"/>
+  <arg name="database_path" default="$(env HOME)/.ros/sim_people_rtabmap.db"/>
+  <arg name="octomap" default="true"/>
+  <arg name="wait_for_transform" default="0.2"/>
+
+  <arg if="$(arg localization)" name="args" default=""/>
+  <arg unless="$(arg localization)" name="args" default="--delete_db_on_start"/>
+
+  <group ns="rtabmap">
+    <node name="rtabmap" pkg="rtabmap_slam" type="rtabmap" output="screen" args="$(arg args)">
+      <param name="database_path" type="string" value="$(arg database_path)"/>
+      <param name="frame_id" type="string" value="base_footprint"/>
+      <param name="map_frame_id" type="string" value="map"/>
+      <param name="odom_frame_id" type="string" value="odom"/>
+      <param name="wait_for_transform" type="double" value="$(arg wait_for_transform)"/>
+
+      <param name="subscribe_depth" type="bool" value="true"/>
+      <param name="subscribe_rgb" type="bool" value="true"/>
+      <param name="subscribe_rgbd" type="bool" value="false"/>
+      <param name="subscribe_scan" type="bool" value="true"/>
+      <param name="approx_sync" type="bool" value="true"/>
+      <param name="approx_sync_max_interval" type="double" value="0.1"/>
+      <param name="queue_size" type="int" value="10"/>
+
+      <param name="cloud_decimation" type="int" value="4"/>
+      <param name="cloud_max_depth" type="double" value="4.0"/>
+      <param name="cloud_voxel_size" type="double" value="0.03"/>
+
+      <remap from="odom" to="/odom"/>
+      <remap from="scan" to="/scan"/>
+      <remap from="rgb/image" to="/camera/rgb/image_rect_color"/>
+      <remap from="depth/image" to="/camera/depth/image_raw"/>
+      <remap from="rgb/camera_info" to="/camera/rgb/camera_info"/>
+      <remap from="grid_map" to="/map"/>
+
+      <param name="RGBD/ProximityPathMaxNeighbors" type="string" value="10"/>
+      <param name="RGBD/NeighborLinkRefining" type="string" value="true"/>
+      <param name="RGBD/ProximityBySpace" type="string" value="true"/>
+      <param name="RGBD/AngularUpdate" type="string" value="0.01"/>
+      <param name="RGBD/LinearUpdate" type="string" value="0.01"/>
+      <param name="RGBD/OptimizeFromGraphEnd" type="string" value="false"/>
+      <param name="Grid/FromDepth" type="string" value="false"/>
+      <param name="Grid/3D" type="string" value="true"/>
+      <param name="Grid/RayTracing" type="string" value="true"/>
+      <param name="Grid/CellSize" type="string" value="0.05"/>
+      <param name="Grid/RangeMax" type="string" value="8.0"/>
+      <param name="Reg/Force3DoF" type="string" value="true"/>
+      <param name="Reg/Strategy" type="string" value="1"/>
+      <param if="$(arg localization)" name="Mem/IncrementalMemory" type="string" value="false"/>
+      <param unless="$(arg localization)" name="Mem/IncrementalMemory" type="string" value="true"/>
+      <param name="Mem/InitWMWithAllNodes" type="string" value="$(arg localization)"/>
+      <param name="Icp/VoxelSize" type="string" value="0.05"/>
+      <param name="Icp/MaxCorrespondenceDistance" type="string" value="0.1"/>
+    </node>
+  </group>
+
+  <group if="$(arg octomap)">
+    <node pkg="octomap_server" type="octomap_server_node" name="octomap_server" output="screen">
+      <param name="resolution" value="0.05"/>
+      <param name="frame_id" value="map"/>
+      <param name="base_frame_id" value="base_footprint"/>
+      <param name="sensor_model/max_range" value="4.0"/>
+      <param name="latch" value="false"/>
+      <param name="pointcloud_min_z" value="-0.2"/>
+      <param name="pointcloud_max_z" value="2.5"/>
+      <remap from="cloud_in" to="/camera/depth/points"/>
+    </node>
+  </group>
+</launch>

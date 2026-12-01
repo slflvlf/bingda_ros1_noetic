@@ -159,6 +159,13 @@
     <axis
       xyz="0 0 0" />
   </joint>
+  <!-- 相机连杆 +X 为观察方向，光学坐标系 +Z 向前。深度点云和像素反投影都用这个坐标系。 -->
+  <link name="camera_rgb_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="-1.5707963267948966 0 -1.5707963267948966"/>
+    <parent link="$(arg robot_name)/base_camera_link"/>
+    <child link="camera_rgb_optical_frame"/>
+  </joint>
   <link
     name="$(arg robot_name)/base_laser_link">
     <inertial>
