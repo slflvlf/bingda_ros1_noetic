@@ -18,6 +18,13 @@
   <arg name="auto_exposure" default="true" />
   <arg name="auto_white_balance" default="true" />
 
+  <!-- Video mode: 5=VGA 640x480@30, 8=QVGA 320x240@30, 11=QQVGA 160x120@30 -->
+  <arg name="color_mode" default="5" />
+  <arg name="depth_mode" default="5" />
+  <arg name="ir_mode" default="5" />
+  <!-- Publish every (data_skip+1)-th frame; 0 means every frame -->
+  <arg name="data_skip" default="0" />
+
   <arg name="respawn" default="false" />
 
   <!-- Remapping arguments -->
@@ -42,6 +49,11 @@
     <param name="color_depth_synchronization" value="$(arg color_depth_synchronization)" />
     <param name="auto_exposure" value="$(arg auto_exposure)" />
     <param name="auto_white_balance" value="$(arg auto_white_balance)" />
+
+    <param name="color_mode" type="int" value="$(arg color_mode)" />
+    <param name="depth_mode" type="int" value="$(arg depth_mode)" />
+    <param name="ir_mode" type="int" value="$(arg ir_mode)" />
+    <param name="data_skip" type="int" value="$(arg data_skip)" />
 
     <remap from="ir" to="$(arg ir)" />
     <remap from="rgb" to="$(arg rgb)" />

@@ -22,6 +22,14 @@
     <arg name="use_ekf"         default="False" />
     <arg name="port"            default="move_base" />
 
+    <!-- 实机 TF 补全：base_control 发布 odom → base_footprint，相机 launch 发布 base_link → camera_link，
+         中间 base_footprint → base_link 原本无人发布（只有仿真 launch 的 robot_state_publisher 会发）。
+         若同时运行 robot_state_publisher / 仿真，把 publish_base_link_tf 设为 false 避免重复发布。 -->
+    <arg name="publish_base_link_tf" default="true" />
+    <arg name="base_link_frame"      default="base_link" />
+    <!-- Z 偏移取自 robot_description/urdf/robot_description.urdf 的 base_joint origin xyz="0 0 0.012" -->
+    <arg name="base_link_z"          default="0.012" />
+
     <!-- 三、<group if=""> 条件成立时执行；单机时 robot_name 为空 -->
     <!-- <group if="$(eval robot_name == '')"> 的意义：当 robot_name 为空字符串时（默认值），执行单机模式下的节点启动逻辑 -->
     <group if="$(eval robot_name == '')">
@@ -73,6 +81,11 @@
         <node pkg="tf" type="static_transform_publisher" name="imu_to_base" args="0.01 0.0 0.08 0.0 0.0 0.0 $(arg base_frame) $(arg imu_frame) 20" if="$(eval base_type == 'NanoCar')"/>
         <node pkg="tf" type="static_transform_publisher" name="imu_to_base" args="0.01 0.0 0.08 0.0 0.0 0.0 $(arg base_frame) $(arg imu_frame) 20" if="$(eval base_type == 'NanoCar_Pro')"/>
         <node pkg="tf" type="static_transform_publisher" name="imu_to_base" args="-0.03 0.04 0.08 0.0 0.0 0.0 $(arg base_frame) $(arg imu_frame) 20" if="$(eval base_type == 'NanoOmni')"/>
+
+        <!-- 补全实机 TF 树：base_footprint → base_link（子坐标系在父坐标系上方 base_link_z 米） -->
+        <node pkg="tf" type="static_transform_publisher" name="base_footprint_to_base_link"
+              args="0.0 0.0 $(arg base_link_z) 0.0 0.0 0.0 $(arg base_frame) $(arg base_link_frame) 50"
+              if="$(arg publish_base_link_tf)" />
     </group>
 
     <!-- 多机：ns 给节点加命名空间，话题/TF 带前缀如 /robot1/cmd_vel -->
@@ -102,6 +115,11 @@
                 <param name="boardcast_odom_tf" value="False" if="$(arg use_ekf)"/>
                 <param name="pub_imu" value="True" if="$(arg use_ekf)"/>
             </node>
+
+            <!-- 多机模式：补全 base_footprint → base_link，frame 带 robot_name 前缀 -->
+            <node pkg="tf" type="static_transform_publisher" name="base_footprint_to_base_link"
+                  args="0.0 0.0 $(arg base_link_z) 0.0 0.0 0.0 $(arg robot_name)/$(arg base_frame) $(arg robot_name)/$(arg base_link_frame) 50"
+                  if="$(arg publish_base_link_tf)" />
 
             <node pkg="robot_pose_ekf" type="robot_pose_ekf" name="robot_pose_ekf" output="log" if="$(arg use_ekf)">
                 <param name="output_frame" value="$(arg robot_name)/$(arg odom_frame)"/>

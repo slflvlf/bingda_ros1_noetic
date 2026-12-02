@@ -1,0 +1,63 @@
+# 物体可移动性知识库（初始模板，按你家里的场景直接改这张表）
+# 流程：语义分割/检测输出 class_name -> 查本表 -> 得到 mobility / prior / write 策略
+# prior = "该类别处于运动状态的先验概率"，数值参考 DPF-SLAM 的四层动态概率金字塔
+
+version: 1
+defaults:
+  unknown_class: semi_static
+  unknown_prior: 0.5
+  note: "未登记类别按半静态处理，宁可多进障碍层，不要污染 /map"
+
+# 类别名以语义分割/检测模型输出的 class_name 为准；COCO 的 id 仅作对照
+classes:
+  # 动态：持续运动，永不写入静态地图
+  person:      {mobility: dynamic,    prior: 0.9, write: obstacle_only, coco_id: 0}
+  cat:         {mobility: dynamic,    prior: 0.9, write: obstacle_only, coco_id: 15}
+  dog:         {mobility: dynamic,    prior: 0.9, write: obstacle_only, coco_id: 16}
+
+  # 半静态：语义上容易搬动，但多数时间不动；只进障碍层
+  chair:       {mobility: semi_static, prior: 0.7, write: obstacle_only, coco_id: 56}
+  stool:       {mobility: semi_static, prior: 0.7, write: obstacle_only}
+  box:         {mobility: semi_static, prior: 0.7, write: obstacle_only}
+  cardboard:   {mobility: semi_static, prior: 0.7, write: obstacle_only}
+  bicycle:     {mobility: semi_static, prior: 0.7, write: obstacle_only, coco_id: 1}
+  bottle:      {mobility: semi_static, prior: 0.7, write: obstacle_only, coco_id: 39}
+  cup:         {mobility: semi_static, prior: 0.7, write: obstacle_only, coco_id: 41}
+
+  # 静态：环境结构，写入 /map
+  sofa:        {mobility: static, prior: 0.1, write: static_map, coco_id: 57}
+  couch:       {mobility: static, prior: 0.1, write: static_map}
+  dining_table: {mobility: static, prior: 0.1, write: static_map, coco_id: 60}
+  bed:         {mobility: static, prior: 0.1, write: static_map, coco_id: 59}
+  tv:          {mobility: static, prior: 0.1, write: static_map, coco_id: 63}
+  potted_plant: {mobility: static, prior: 0.1, write: static_map, coco_id: 58}
+  window:      {mobility: static, prior: 0.05, write: static_map}
+  wall:        {mobility: static, prior: 0.0,  write: static_map}
+  floor:       {mobility: static, prior: 0.0,  write: static_map}
+
+# 特殊物体：语义类别不能唯一决定状态，需额外状态检测
+stateful:
+  door:
+    mobility: stateful
+    states: [closed, ajar, open]
+    write: state_layer
+    detector: "门框区域的占用变化 / 专用门检测器"
+    note: "开闭角度写入带时间戳的状态层；门洞墙体仍属 static，不随门扇改写"
+  drawer:
+    mobility: stateful
+    states: [closed, open]
+    write: state_layer
+
+# 三层写入策略
+write_policy:
+  static_map:   "写入 /map 长期保留；家具搬动后需重建地图，不自动改"
+  obstacle_only: "只进 costmap obstacle_layer；人/椅移开后 clearing 自动清除"
+  state_layer:  "写入带时间戳状态层供导航查询，不污染 /map"
+
+# 语义先验不能单独决定一切：与运动一致性融合，处理"例外"
+fusion:
+  rule: "动态判定 = 语义先验 > 阈值 或 观测运动量 > 阈值"
+  semantic_threshold: 0.7
+  motion_threshold_m: 0.05
+  window_s: 2.0
+  note: " chair 标半静态但被拖动时靠运动量升级为动态；person 坐着不动仍按动态从建图输入剔除"

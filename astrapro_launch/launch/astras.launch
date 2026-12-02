@@ -59,6 +59,12 @@
   <!-- Worker threads for the nodelet manager -->
   <arg name="num_worker_threads" default="4" />
 
+  <!-- Video mode: 5=VGA 640x480@30, 8=QVGA 320x240@30, 11=QQVGA 160x120@30
+       注意：RGB-D 配准（/camera/depth_registered/points 彩色点云）仅在默认 VGA(5) 下有效，
+       降分辨率到 8/11 会让彩色点云失效或颜色错位。降负载请用 data_skip 降帧率，不要降分辨率。 -->
+  <arg name="video_mode" default="5" doc="5=VGA(配准/彩色点云必需), 8=QVGA, 11=QQVGA" />
+  <arg name="data_skip"  default="2" doc="每 (data_skip+1) 帧发 1 帧；2=约10Hz，降低ARM负载与RViz卡顿" />
+
   <!-- Push down all topics/nodelets into "camera" namespace -->
   <group ns="$(arg camera)">
 
@@ -90,6 +96,10 @@
       <arg name="color_depth_synchronization"     value="$(arg color_depth_synchronization)" />
       <arg name="auto_exposure"                   value="$(arg auto_exposure)" />
       <arg name="auto_white_balance"              value="$(arg auto_white_balance)" />
+      <arg name="color_mode"                      value="$(arg video_mode)" />
+      <arg name="depth_mode"                      value="$(arg video_mode)" />
+      <arg name="ir_mode"                         value="$(arg video_mode)" />
+      <arg name="data_skip"                       value="$(arg data_skip)" />
     </include>
 
     <!-- Load standard constellation of processing nodelets -->
