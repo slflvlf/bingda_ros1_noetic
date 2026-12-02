@@ -9,8 +9,9 @@
 #   --usb-cam    额外启动普通 USB 相机 (/dev/video1, /image_raw) 并录制
 #   --points     额外录制彩色点云（经节流降频，默认 1Hz）
 #   --points-hz  点云录制频率，默认 1.0（车慢，1Hz 足够；原始约 10Hz）
-#   --joy        同时启动手柄遥控 teleop.launch teleop:=joy（需先装 joy/teleop_twist_joy 包）
-#                手柄发的 /cmd_vel 已被 core bag 录制，无需额外操作
+#   --joy        仅当手柄接收器接在 ROS 主机（/dev/input/js0）时才用；
+#                本机手柄接收器直连 STM32、不经过 ROS，故 /cmd_vel 为空，不要加此选项。
+#                速度/角速度由 STM32 经串口回传，已包含在 core bag 的 /odom.twist 中。
 #
 # 启动内容（各节点只起一次）:
 #   1) robot_slam_laser.launch -> 底盘 + 单线雷达 + gmapping
@@ -115,11 +116,11 @@ if [ "$USB_CAM" -eq 1 ]; then
 fi
 
 if [ "$JOY" -eq 1 ]; then
-  echo "      启动手柄遥控（teleop:=joy，发布 /cmd_vel）..."
-  # 前置条件：sudo apt install ros-noetic-joy ros-noetic-teleop-twist-joy；插上手柄后 /dev/input/js0 存在
+  echo "      启动 ROS 手柄遥控（teleop:=joy，发布 /cmd_vel）..."
   if [ ! -e /dev/input/js0 ]; then
-    echo "!! 警告：未检测到 /dev/input/js0，手柄可能未插入或 joydev 驱动未加载"
-    echo "   可尝试: sudo modprobe joydev ; 插上手柄后再确认 ls /dev/input/js0"
+    echo "!! 警告：未检测到 /dev/input/js0。"
+    echo "   若手柄接收器直连 STM32（不经 ROS），请去掉 --joy：/cmd_vel 本来就是空的，"
+    echo "   实际速度/角速度已由 STM32 经串口回传并写入 /odom.twist，core bag 已录制。"
   fi
   roslaunch robot_description teleop.launch teleop:=joy > "$BAG_DIR/${SESSION}_joy.log" 2>&1 &
   JOY_PID=$!
@@ -157,9 +158,10 @@ fi
 echo
 echo "================ 就绪 ================"
 if [ "$JOY" -eq 1 ]; then
-  echo "手柄遥控已由脚本启动：按住 enable 键（默认左肩键 buttons[4]）+ 左摇杆移动。"
+  echo "ROS 手柄遥控已由脚本启动：按住 enable 键 + 左摇杆移动。"
 else
-  echo "请在另一个终端启动遥控器，发布 /cmd_vel 进行建图。"
+  echo "请用你的手柄接收器遥控机器人建图（接收器直连 STM32，不经 ROS）。"
+  echo "速度/角速度由 STM32 经串口回传，已包含在 /odom.twist 中并被 core bag 录制。"
 fi
 echo "建图完成后回到本终端按 Enter（或 Ctrl+C）停止并保存地图。"
 echo "======================================"
