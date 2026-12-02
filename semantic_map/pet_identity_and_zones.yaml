@@ -1,5 +1,6 @@
 # 猫的个体识别与阳台活动区定义（依据用户提供的照片，2026-12-02）
 # 单机场景：家里只有一只猫且拴养，识别目标是"确认是它 + 是否在合法活动区"，不是多猫 ReID
+# 2026-12-02 更正：照片中红色高柜是消防柜（固定重物），不是封闭式猫砂柜；它作拴猫绳基点，属静态不可移动锚点。
 
 version: 1
 pet_id: cat_01
@@ -47,14 +48,15 @@ zones:
     anchor_desc: "蓝色心形食盆 + 黄白色饮水机，照片右下"
     radius_m: 0.45
     allowed: true
-  - id: litter
-    anchor_object: litter_box
-    anchor_desc: "红色高柜（疑似封闭式猫砂柜），照片中上"
+  - id: tether_anchor
+    anchor_object: fire_cabinet
+    anchor_desc: "红色高柜是消防柜，固定重物、不可移动；拴猫绳系于此，作为活动区基点。原误判为封闭式猫砂柜，已更正。"
     radius_m: 0.50
     allowed: true
+    note: "静态锚点：建图时写入 /map；猫砂盆真实位置待重新标定后再定义 litter zone"
   - id: tether_range
-    anchor_object: leash
-    anchor_desc: "青色拴猫绳，绳长决定最大活动半径"
+    anchor_object: fire_cabinet
+    anchor_desc: "青色拴猫绳系在消防柜（固定基点）上，绳长决定最大活动半径"
     radius_m: 1.20
     allowed: true
     note: "硬约束：检测到的 cat 必须落在该半径内，否则触发越界告警"
@@ -64,15 +66,16 @@ zones:
     radius_m: 0.30
     allowed: true
 
-# 静态锚点优先：建图时这些物体写入静态层；猫与绳只进障碍/状态层
+# 静态锚点优先：建图时这些物体写入静态层；猫只进障碍层、绳只进状态层
 anchor_priority:
-  static: [window, wall, floor, cabinet]
+  static: [window, wall, floor, cabinet, fire_cabinet]
   semi_static: [cat_house, litter_box, food_bowl, water_dispenser, curtains]
-  dynamic: [cat, leash]
+  dynamic: [cat]
+  stateful: [leash, door, drawer]
 
 # 判定规则
 rules:
   identity: "单猫场景：cat 检测 + 位于 tether_range 内 => cat_01，置信度高"
   anomaly: "检测到 cat 但超出 tether_range => 越界告警；未检测到 cat 但食盆/水盆有变化 => 活动提示"
   map_write: "猫的位置只写 obstacle layer 与状态层，不写 /map"
-  recalibration: "挪动猫窝/食盆/水盆后，重新标定对应 zone 的锚点坐标"
+  recalibration: "挪动猫窝/食盆/水盆后，重新标定对应 zone 的锚点坐标；消防柜固定，无需重标定"

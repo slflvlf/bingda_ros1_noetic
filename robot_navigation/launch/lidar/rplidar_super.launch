@@ -1,10 +1,13 @@
 <launch>
-    <arg name="lidar_frame" default="lidar"/>   
+    <!-- 参数化：与 rplidar.launch 保持一致，避免 lidar.launch 传入 serial_port/serial_baudrate 时报 unused args -->
+    <arg name="lidar_frame"     default="lidar"/>
+    <arg name="serial_port"     default="/dev/lidar"/>
+    <!-- A1M8 实测需 256000；原文件硬编码 115200 导致命令行传参无效 -->
+    <arg name="serial_baudrate" default="256000"/>
 
     <node name="rplidarNode"          pkg="rplidar_ros"  type="rplidarNode" output="screen">
-        <param name="serial_port"         type="string" value="/dev/lidar"/>
-        <param name="serial_baudrate"     type="int"    value="115200"/><!--A1/A2 -->
-        <!--param name="serial_baudrate"     type="int"    value="256000"--><!--A3 -->
+        <param name="serial_port"         type="string" value="$(arg serial_port)"/>
+        <param name="serial_baudrate"     type="int"    value="$(arg serial_baudrate)"/>
         <param name="frame_id"            type="string" value="$(arg lidar_frame)"/>
         <param name="inverted"            type="bool"   value="false"/>
         <param name="angle_compensate"    type="bool"   value="true"/>
