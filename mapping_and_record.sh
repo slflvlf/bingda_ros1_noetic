@@ -3,27 +3,32 @@
 # mapping_and_record.sh — 建图 + 全传感器 rosbag 录制一键脚本（ROS1 Noetic / Rock 5B）
 # ------------------------------------------------------------------------------
 # 用法:
-#   bash mapping_and_record.sh [会话名] [--usb-cam] [--points]
+#   bash mapping_and_record.sh [会话名] [--usb-cam] [--points] [--points-hz N] [--joy]
 #
-#   会话名     默认 mapping_YYYYMMDD_HHMMSS
-#   --usb-cam  额外启动普通 USB 相机 (/dev/video1, /image_raw) 并录制
-#   --points   额外录制彩色点云 /camera/depth_registered/points（数据量巨大）
+#   会话名       默认 mapping_YYYYMMDD_HHMMSS
+#   --usb-cam    额外启动普通 USB 相机 (/dev/video1, /image_raw) 并录制
+#   --points     额外录制彩色点云（经节流降频，默认 1Hz）
+#   --points-hz  点云录制频率，默认 1.0（车慢，1Hz 足够；原始约 10Hz）
+#   --joy        同时启动手柄遥控 teleop.launch teleop:=joy（需先装 joy/teleop_twist_joy 包）
+#                手柄发的 /cmd_vel 已被 core bag 录制，无需额外操作
 #
 # 启动内容（各节点只起一次）:
 #   1) robot_slam_laser.launch -> 底盘 + 单线雷达 + gmapping
 #      （该 launch 内部已 include base_control.launch 与 lidar.launch，勿再单独启动底盘/雷达）
 #   2) astrapro_launch/astras.launch -> Astra 深度相机 (RGB + depth + 彩色点云)
-#   3) rosbag record -> core.bag（定位/雷达/地图）+ vision.bag（RGB/depth 图像）
+#   3) 可选手柄遥控 -> teleop.launch teleop:=joy，发布 /cmd_vel（脚本自动录制）
+#   4) rosbag record -> core.bag（定位/雷达/地图）+ vision.bag（RGB/depth 图像）
 #
 # 输出:
 #   ~/bags/mapping/<会话>_core.bag
 #   ~/bags/mapping/<会话>_vision.bag
-#   ~/bags/mapping/<会话>_points.bag   (仅 --points)
+#   ~/bags/mapping/<会话>_points.bag   (仅 --points，已降频到 --points-hz)
 #   ~/maps/<会话>.pgm 与 .yaml
 #   ~/bags/mapping/<会话>_*.log        （各节点日志，排错用）
 #
 # 空间提醒:
-#   RGB+depth 图像约 0.2~0.5 GB/分钟；彩色点云约 3 GB/分钟。
+#   RGB+depth 图像约 0.2~0.5 GB/分钟；彩色点云原始约 3 GB/分钟，
+#   经 --points-hz 1.0 节流后约 0.3 GB/分钟。
 #   录制前确保 df -h / 可用 > 5GB。
 #
 # 操作:
@@ -34,11 +39,20 @@
 SESSION="mapping_$(date +%Y%m%d_%H%M%S)"
 USB_CAM=0
 POINTS=0
+POINTS_HZ=1.0
+JOY=0
 for arg in "$@"; do
   case "$arg" in
     --usb-cam) USB_CAM=1 ;;
     --points)  POINTS=1 ;;
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    --joy)     JOY=1 ;;
+    --points-hz)
+      # 频率值由下一个参数给出，用 shift 取出
+      shift
+      if [ -z "$1" ]; then echo "--points-hz 需要一个数字（如 1.0）"; exit 1; fi
+      POINTS_HZ="$1"
+      ;;
+    -h|--help) sed -n '2,38p' "$0"; exit 0 ;;
     -*)        echo "未知选项: $arg"; exit 1 ;;
     *)         SESSION="$arg" ;;
   esac
@@ -57,7 +71,7 @@ if [ "$AVAIL_MB" -lt 5000 ]; then
   echo "!! 可用空间不足 5GB，点云 bag 会快速吃满磁盘，建议先清理/扩容"
 fi
 
-SLAM_PID=""; ASTRA_PID=""; USB_PID=""
+SLAM_PID=""; ASTRA_PID=""; USB_PID=""; JOY_PID=""; THROTTLE_PID=""
 BAG_CORE_PID=""; BAG_VISION_PID=""; BAG_POINTS_PID=""
 STOPPED=0
 
@@ -74,8 +88,8 @@ stop_all() {
   # 2) 趁 gmapping 还活着保存地图
   echo "保存地图 ..."
   rosrun map_server map_saver -f "$MAP_DIR/$SESSION" 2>&1 || echo "!! 地图保存失败（gmapping 是否成功启动？）"
-  # 3) 关闭 roslaunch 主进程（它会连带关闭其启动的所有节点）
-  for p in $SLAM_PID $ASTRA_PID $USB_PID; do
+  # 3) 关闭 roslaunch 主进程与节流节点（roslaunch 会连带关闭其启动的所有节点）
+  for p in $SLAM_PID $ASTRA_PID $USB_PID $JOY_PID $THROTTLE_PID; do
     [ -n "$p" ] && kill "$p" 2>/dev/null
   done
   sleep 2
@@ -100,6 +114,17 @@ if [ "$USB_CAM" -eq 1 ]; then
   USB_PID=$!
 fi
 
+if [ "$JOY" -eq 1 ]; then
+  echo "      启动手柄遥控（teleop:=joy，发布 /cmd_vel）..."
+  # 前置条件：sudo apt install ros-noetic-joy ros-noetic-teleop-twist-joy；插上手柄后 /dev/input/js0 存在
+  if [ ! -e /dev/input/js0 ]; then
+    echo "!! 警告：未检测到 /dev/input/js0，手柄可能未插入或 joydev 驱动未加载"
+    echo "   可尝试: sudo modprobe joydev ; 插上手柄后再确认 ls /dev/input/js0"
+  fi
+  roslaunch robot_description teleop.launch teleop:=joy > "$BAG_DIR/${SESSION}_joy.log" 2>&1 &
+  JOY_PID=$!
+fi
+
 sleep 10
 echo "当前话题数: $(rostopic list 2>/dev/null | wc -l)"
 rostopic list 2>/dev/null | grep -E '^/(scan|odom|camera/rgb/image_raw|camera/depth/image_raw)$' || true
@@ -117,15 +142,25 @@ rosbag record -O "$BAG_DIR/${SESSION}_vision" $VISION_TOPICS \
 BAG_VISION_PID=$!
 
 if [ "$POINTS" -eq 1 ]; then
-  echo "!! 彩色点云录制已开启：约 3 GB/分钟，注意磁盘空间"
-  rosbag record -O "$BAG_DIR/${SESSION}_points" /camera/depth_registered/points \
+  # 用 topic_tools/throttle 在录制前把点云从约 10Hz 降到 POINTS_HZ，避免 bag 爆炸
+  echo "      彩色点云节流到 ${POINTS_HZ} Hz 后录制（原始约 10Hz）..."
+  rosrun topic_tools throttle messages /camera/depth_registered/points "$POINTS_HZ" \
+    /camera/depth_registered/points_throttled \
+    > "$BAG_DIR/${SESSION}_throttle.log" 2>&1 &
+  THROTTLE_PID=$!
+  sleep 3
+  rosbag record -O "$BAG_DIR/${SESSION}_points" /camera/depth_registered/points_throttled \
     > "$BAG_DIR/${SESSION}_bag_points.log" 2>&1 &
   BAG_POINTS_PID=$!
 fi
 
 echo
 echo "================ 就绪 ================"
-echo "请在另一个终端启动遥控器，发布 /cmd_vel 进行建图。"
+if [ "$JOY" -eq 1 ]; then
+  echo "手柄遥控已由脚本启动：按住 enable 键（默认左肩键 buttons[4]）+ 左摇杆移动。"
+else
+  echo "请在另一个终端启动遥控器，发布 /cmd_vel 进行建图。"
+fi
 echo "建图完成后回到本终端按 Enter（或 Ctrl+C）停止并保存地图。"
 echo "======================================"
 read -r || true
