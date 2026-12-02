@@ -1,0 +1,78 @@
+# 猫的个体识别与阳台活动区定义（依据用户提供的照片，2026-12-02）
+# 单机场景：家里只有一只猫且拴养，识别目标是"确认是它 + 是否在合法活动区"，不是多猫 ReID
+
+version: 1
+pet_id: cat_01
+display_name: "银虎斑猫"
+
+# 照片中可稳定区分的外观特征；光照、姿态会变，不能只用颜色阈值
+appearance:
+  breed_hint: "银虎斑 / 银渐层短毛猫（外观判断，非品种鉴定）"
+  coat: "银灰色底毛 + 深灰色窄条纹（虎斑纹路），短毛"
+  markings:
+    - "背部与头部有清晰深色条纹，纹路为个体唯一特征"
+    - "胸腹与四爪为白色/浅色"
+    - "面部有白色口鼻区域，耳内颜色较深"
+  stable_features:
+    - "虎斑条纹的空间分布（用纹理描述子或小型 CNN embedding）"
+    - "白色爪子数量与分布"
+    - "体型偏小、短毛轮廓"
+  unstable_features:
+    - "项圈/牵引绳颜色（可更换，只作辅助状态，不作身份依据）"
+    - "姿态与光照导致的整体明暗"
+  detection_class: cat
+  coco_id: 15
+
+# 低机位相机：优先用纹路+体型+白爪，不要依赖全身正面
+camera_hints:
+  robot_camera_height: low
+  usable_views: [侧面, 俯视, 半身]
+  avoid_relying_on: [正脸, 全身完整轮廓]
+
+# 活动区：用"锚点物体 + 半径"定义，而不是写死像素坐标
+# 锚点先在 /map 上标定一次；半静态锚点若被挪动，需重新标定
+zones:
+  - id: home_dome
+    anchor_object: cat_house
+    anchor_desc: "棕色条纹圆顶猫窝，照片中央偏右"
+    radius_m: 0.45
+    allowed: true
+  - id: home_pink
+    anchor_object: cat_house
+    anchor_desc: "粉白色塑料猫窝，照片左上靠窗"
+    radius_m: 0.40
+    allowed: true
+  - id: feeding
+    anchor_object: food_bowl
+    anchor_desc: "蓝色心形食盆 + 黄白色饮水机，照片右下"
+    radius_m: 0.45
+    allowed: true
+  - id: litter
+    anchor_object: litter_box
+    anchor_desc: "红色高柜（疑似封闭式猫砂柜），照片中上"
+    radius_m: 0.50
+    allowed: true
+  - id: tether_range
+    anchor_object: leash
+    anchor_desc: "青色拴猫绳，绳长决定最大活动半径"
+    radius_m: 1.20
+    allowed: true
+    note: "硬约束：检测到的 cat 必须落在该半径内，否则触发越界告警"
+  - id: window_sill
+    anchor_object: window
+    anchor_desc: "阳台窗与窗台，照片左侧"
+    radius_m: 0.30
+    allowed: true
+
+# 静态锚点优先：建图时这些物体写入静态层；猫与绳只进障碍/状态层
+anchor_priority:
+  static: [window, wall, floor, cabinet]
+  semi_static: [cat_house, litter_box, food_bowl, water_dispenser, curtains]
+  dynamic: [cat, leash]
+
+# 判定规则
+rules:
+  identity: "单猫场景：cat 检测 + 位于 tether_range 内 => cat_01，置信度高"
+  anomaly: "检测到 cat 但超出 tether_range => 越界告警；未检测到 cat 但食盆/水盆有变化 => 活动提示"
+  map_write: "猫的位置只写 obstacle layer 与状态层，不写 /map"
+  recalibration: "挪动猫窝/食盆/水盆后，重新标定对应 zone 的锚点坐标"

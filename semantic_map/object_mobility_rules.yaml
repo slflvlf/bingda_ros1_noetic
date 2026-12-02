@@ -34,6 +34,14 @@ classes:
   window:      {mobility: static, prior: 0.05, write: static_map}
   wall:        {mobility: static, prior: 0.0,  write: static_map}
   floor:       {mobility: static, prior: 0.0,  write: static_map}
+  cabinet:     {mobility: static, prior: 0.1,  write: static_map, note: "阳台红色高柜，作半永久锚点"}
+
+  # 猫活动区物体：会移动但不频繁，作为半静态锚点，不写死进 /map
+  cat_house:       {mobility: semi_static, prior: 0.2, write: obstacle_only, note: "猫窝（棕色圆顶 / 粉色塑壳）"}
+  litter_box:      {mobility: semi_static, prior: 0.1, write: obstacle_only, note: "猫砂盆/封闭柜，重但可挪"}
+  food_bowl:       {mobility: semi_static, prior: 0.4, write: obstacle_only}
+  water_dispenser: {mobility: semi_static, prior: 0.3, write: obstacle_only}
+  curtains:        {mobility: semi_static, prior: 0.1, write: obstacle_only, note: "窗帘会随风摆动"}
 
 # 特殊物体：语义类别不能唯一决定状态，需额外状态检测
 stateful:
@@ -47,6 +55,11 @@ stateful:
     mobility: stateful
     states: [closed, open]
     write: state_layer
+  leash:
+    mobility: stateful
+    states: [taut, slack, absent]
+    write: state_layer
+    note: "拴猫绳是否拉直可判断猫是否在活动半径内；绳子本身不进静态地图"
 
 # 三层写入策略
 write_policy:
